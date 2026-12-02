@@ -1,0 +1,13 @@
+# Gradle / Android Studio
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+
+# Never commit TikTok APKs or patched output
+*.apk
+*.apks
+*.xapk
+*.aab
+out/
