@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">paperTOK</string>
+    <string name="xposed_description">paper tiktok: settings tab and region choice for TikTok</string>
+
+    <!-- Scope for the rooted LSPosed use. Package names are UNCONFIRMED: check the real one in your APK. -->
+    <string-array name="xposed_scope">
+        <item>com.zhiliaoapp.musically</item>
+        <item>com.ss.android.ugc.trill</item>
+    </string-array>
+</resources>
