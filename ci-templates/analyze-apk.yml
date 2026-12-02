@@ -1,0 +1,74 @@
+# GitHub Actions: decompiles a TikTok APK stored as an asset of a PRIVATE release, publishes a short report to branch ci-analysis
+# Trigger: publish a release (any tag) with the APK attached, or run manually and give the tag.
+name: analyze-apk
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag that holds the TikTok APK"
+        default: "apk"
+
+permissions:
+  contents: write
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download APK from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          mkdir -p work/apk report
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir work/apk
+          ls -la work/apk | tee report/apk-listing.txt
+
+      - name: Get jadx
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work/tools
+          gh release download --repo skylot/jadx --pattern 'jadx-[0-9]*.zip' --dir work/tools
+          unzip -q work/tools/jadx-*.zip -d work/jadx
+          ls work/jadx/bin
+
+      - name: Decompile
+        env:
+          JADX_OPTS: "-Xmx6g"
+        run: |
+          APK="$(ls work/apk/*.apk | head -n1)"
+          echo "apk: $APK" > report/jadx.log
+          # jadx exits non-zero when some methods fail to decompile; the output is still usable
+          work/jadx/bin/jadx -d work/out -j 3 --no-debug-info "$APK" 2>&1 | tail -n 300 >> report/jadx.log || true
+          ls work/out >> report/jadx.log 2>&1 || true
+
+      - name: Analyze
+        run: python3 tools/ci_analyze.py work/out report/report.md
+
+      - name: Publish report to branch ci-analysis
+        if: always()
+        run: |
+          rm -rf /tmp/pub && mkdir -p /tmp/pub
+          cp -r report/. /tmp/pub/ 2>/dev/null || true
+          echo "job status: ${{ job.status }}, commit: ${GITHUB_SHA}" > /tmp/pub/status.txt
+          git config user.name "paperTOK-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan ci-tmp
+          git rm -rf -q --cached .
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/pub/. .
+          git add -A
+          git commit -q -m "analysis for ${GITHUB_SHA::7}"
+          git push -f origin HEAD:ci-analysis
