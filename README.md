@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/1796113193826.jpg" width="160" alt="paperTOK logo"></p>
+
 # paperTOK (paper tiktok)
 
 Module embedded into TikTok (LSPatch embed mode) that adds a PaperTOK settings screen. The repo holds module
@@ -59,5 +61,4 @@ Unconfirmed: TikTok package names, Xposed API repo availability, LSPatch CLI fla
 
 ## Logo
 
-The launcher icon PNG is not in the repo yet: add the logo as `docs/logo.png` (and, if wanted, as
-`app/src/main/res/mipmap-xxxhdpi/ic_launcher.png` plus `android:icon="@mipmap/ic_launcher"` in the manifest).
+The logo is `docs/1796113193826.jpg`. It is not used as a launcher icon yet (the module has no icon in its manifest).
