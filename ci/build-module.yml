@@ -1,0 +1,61 @@
+# GitHub Actions: builds the paperTOK module APK and publishes the build log to branch ci-build-log
+name: build-module
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "ci/**"
+      - "*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build debug APK
+        run: |
+          set -o pipefail
+          mkdir -p report
+          gradle assembleDebug --stacktrace 2>&1 | tee report/build.log
+
+      - name: Upload module APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: paperTOK-module
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish log to branch ci-build-log
+        if: always()
+        run: |
+          rm -rf /tmp/pub && mkdir -p /tmp/pub
+          cp -r report/. /tmp/pub/ 2>/dev/null || true
+          echo "job status: ${{ job.status }}, commit: ${GITHUB_SHA}" > /tmp/pub/status.txt
+          git config user.name "paperTOK-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan ci-tmp
+          git rm -rf -q --cached .
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/pub/. .
+          git add -A
+          git commit -q -m "ci output for ${GITHUB_SHA::7}"
+          git push -f origin HEAD:ci-build-log
